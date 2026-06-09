@@ -42,11 +42,8 @@
             padding: 15px;
             border-bottom: 1px solid #f1f5f9;
         }
-        .client-info { display: flex; flex-direction: column; }
         .client-name { font-weight: 600; color: #1e293b; }
-        .client-company { font-size: 13px; color: #64748b; }
 
-        /* Checkbox */
         .checkbox-container { display: flex; align-items: center; cursor: pointer; }
         .checkbox-container input { display: none; }
         .checkmark {
@@ -67,7 +64,6 @@
             border-width: 0 2px 2px 0; transform: rotate(45deg);
         }
 
-        /* Barra de Guardado Fija abajo */
         .footer-bar {
             position: fixed;
             bottom: 0; left: 0; right: 0;
@@ -88,29 +84,27 @@
             cursor: pointer;
             width: 100%;
             max-width: 500px;
-            transition: background 0.2s;
         }
-        .btn-guardar:hover { background-color: #0f3f3c; }
         .btn-guardar:disabled { background-color: #cbd5e1; cursor: not-allowed; }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h1>Control de Entrega de sistema</h1>
-    <p class="subtitle">Sincronizado en tiempo real con Google Sheets</p>
+    <h1>Control de Entrega de Sistema</h1>
+    <p class="subtitle">Listado de clientes del estudio</p>
 
-    <input type="text" id="search" class="search-box" placeholder="🔍 Buscar cliente o empresa...">
-    <div id="lista-clientes">Cargando clientes desde la planilla...</div>
+    <input type="text" id="search" class="search-box" placeholder="🔍 Buscar cliente por nombre...">
+    <div id="lista-clientes">Cargando clientes...</div>
 </div>
 
 <div class="footer-bar">
-    <button id="btnGuardar" class="btn-guardar" onclick="guardarCambios()" disabled>💾 Sin cambios para guardar</button>
+    <button id="btnGuardar" class="btn-guardar" onclick="guardarCambios()" disabled>💾 Sin cambios</button>
 </div>
 
 <script>
-    // ⚠️ REEMPLAZÁ ESTA URL POR LA QUE COPIASTE EN GOOGLE APPS SCRIPT
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzLLPMLEm_BPySv3ypqXXBXD9oPEfXJZqbJADe44cbRKIElSLCdpEikO2HYnpYv7Z3M/exec";
+    // ⚠️ PEGÁ ACÁ TU NUEVO LINK AZUL DE GOOGLE APPS SCRIPT
+    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzaTxsyfWIz3AE14LQhBpj1_H5sR2aM52Dbx59r4f5cvp4hJct3z-bL3jl9-D5Tukqt/exec";
 
     let clientes = [];
     let cambiosPendientes = {};
@@ -136,19 +130,14 @@
         }
 
         lista.forEach(cliente => {
-            // Ver si tiene cambios locales sin guardar, sino usa lo que viene de la planilla
-            const estadoActual = cambiosPendientes[cliente.id] !== undefined ? 
-                                 cambiosPendientes[cliente.id] : (cliente.qr === "SÍ" || cliente.qr === "SI");
+            const estadoActual = cambiosPendientes[cliente.id] !== undefined ? cambiosPendientes[cliente.id] : false;
 
             const item = document.createElement('div');
             item.className = 'client-item';
             item.innerHTML = `
-                <div class="client-info">
-                    <span class="client-name">${cliente.nombre}</span>
-                    <span class="client-company">${cliente.empresa}</span>
-                </div>
+                <span class="client-name">${cliente.nombre}</span>
                 <label class="checkbox-container">
-                    <input type="checkbox" id="check-${cliente.id}" ${estadoActual ? 'checked' : ''} onchange="registrarCambio(${cliente.id}, '${cliente.qr}')">
+                    <input type="checkbox" id="check-${cliente.id}" ${estadoActual ? 'checked' : ''} onchange="registrarCambio(${cliente.id})">
                     <span class="checkmark"></span>
                 </label>
             `;
@@ -156,17 +145,10 @@
         });
     }
 
-    function registrarCambio(id, estadoOriginal) {
+    function registrarCambio(id) {
         const checkbox = document.getElementById(`check-${id}`);
-        const valorOriginalBool = (estadoOriginal === "SÍ" || estadoOriginal === "SI");
-        
-        if (checkbox.checked !== valorOriginalBool) {
-            cambiosPendientes[id] = checkbox.checked;
-        } else {
-            delete cambiosPendientes[id];
-        }
+        cambiosPendientes[id] = checkbox.checked;
 
-        // Activar o desactivar el botón de guardar
         const boton = document.getElementById('btnGuardar');
         const cantidadCambios = Object.keys(cambiosPendientes).length;
         if (cantidadCambios > 0) {
@@ -174,45 +156,39 @@
             boton.innerText = `💾 Guardar ${cantidadCambios} cambio(s)`;
         } else {
             boton.disabled = true;
-            boton.innerText = "💾 Sin cambios para guardar";
+            boton.innerText = "💾 Sin cambios";
         }
     }
 
     async function guardarCambios() {
         const boton = document.getElementById('btnGuardar');
         boton.disabled = true;
-        boton.innerText = "⏳ Guardando en Google Sheets...";
+        boton.innerText = "⏳ Guardando...";
 
         try {
-            // Guardar cada cambio pendiente de uno en uno
             for (const id in cambiosPendientes) {
                 const valorString = cambiosPendientes[id] ? "SÍ" : "NO";
                 await fetch(WEB_APP_URL, {
                     method: "POST",
-                    mode: "no-cors", // Requerido para evitar problemas de origen cruzado con Apps Script
+                    mode: "no-cors",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ id: parseInt(id), qr: valorString })
                 });
             }
             
-            alert("¡Cambios guardados con éxito en la planilla!");
+            alert("¡Cambios guardados con éxito!");
             cambiosPendientes = {};
-            boton.innerText = "💾 Sin cambios para guardar";
-            // Recargar la lista para confirmar que impactó
+            boton.innerText = "💾 Sin cambios";
             cargarClientes();
         } catch (error) {
-            alert("Hubo un error al guardar. Intentá de nuevo.");
+            alert("Hubo un error al guardar.");
             boton.disabled = false;
-            console.error(error);
         }
     }
 
     document.getElementById('search').addEventListener('input', (e) => {
         const termino = e.target.value.toLowerCase();
-        const filtrados = clientes.filter(c => 
-            (c.nombre && c.nombre.toLowerCase().includes(termino)) || 
-            (c.empresa && c.empresa.toLowerCase().includes(termino))
-        );
+        const filtrados = clientes.filter(c => c.nombre && c.nombre.toLowerCase().includes(termino));
         renderLista(filtrados);
     });
 
