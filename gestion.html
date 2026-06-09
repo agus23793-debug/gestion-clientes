@@ -41,9 +41,21 @@
             justify-content: space-between;
             padding: 15px;
             border-bottom: 1px solid #f1f5f9;
+            transition: all 0.2s;
         }
         .client-name { font-weight: 600; color: #1e293b; }
 
+        /* Estilo para cliente ya bloqueado/entregado */
+        .client-item.blocked {
+            background-color: #f8fafc;
+            opacity: 0.6;
+        }
+        .client-item.blocked .client-name {
+            text-decoration: line-through;
+            color: #94a3b8;
+        }
+
+        /* Checkbox */
         .checkbox-container { display: flex; align-items: center; cursor: pointer; }
         .checkbox-container input { display: none; }
         .checkmark {
@@ -62,6 +74,13 @@
             content: ""; position: absolute; left: 8px; top: 4px;
             width: 5px; height: 10px; border: solid white;
             border-width: 0 2px 2px 0; transform: rotate(45deg);
+        }
+
+        /* Checkbox bloqueado */
+        .checkbox-container input:disabled + .checkmark {
+            background-color: #94a3b8;
+            border-color: #94a3b8;
+            cursor: not-allowed;
         }
 
         .footer-bar {
@@ -91,7 +110,7 @@
 <body>
 
 <div class="container">
-    <h1>Control de Entrega de Sistema</h1>
+    <h1>Control de Entrega de sistema</h1>
     <p class="subtitle">Listado de clientes del estudio</p>
 
     <input type="text" id="search" class="search-box" placeholder="🔍 Buscar cliente por nombre...">
@@ -103,7 +122,7 @@
 </div>
 
 <script>
-    // ⚠️ PEGÁ ACÁ TU NUEVO LINK AZUL DE GOOGLE APPS SCRIPT
+    // ⚠️ ACORDATE DE PEGAR ACÁ TU URL AZUL DE GOOGLE APPS SCRIPT
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzaTxsyfWIz3AE14LQhBpj1_H5sR2aM52Dbx59r4f5cvp4hJct3z-bL3jl9-D5Tukqt/exec";
 
     let clientes = [];
@@ -130,14 +149,23 @@
         }
 
         lista.forEach(cliente => {
-            const estadoActual = cambiosPendientes[cliente.id] !== undefined ? cambiosPendientes[cliente.id] : false;
+            // Evaluamos si ya está marcado en la base de datos (con el fondo verde en Excel)
+            const yaEntregado = cliente.yaMarcado === true || cliente.qr === "SÍ" || cliente.qr === "SI";
+            
+            // Ver si tiene cambios locales sin guardar
+            const estadoActual = cambiosPendientes[cliente.id] !== undefined ? cambiosPendientes[cliente.id] : yaEntregado;
 
             const item = document.createElement('div');
-            item.className = 'client-item';
+            // Si ya está guardado en Google, le agregamos la clase 'blocked' para diseño gris
+            item.className = `client-item ${yaEntregado ? 'blocked' : ''}`;
+            
             item.innerHTML = `
                 <span class="client-name">${cliente.nombre}</span>
                 <label class="checkbox-container">
-                    <input type="checkbox" id="check-${cliente.id}" ${estadoActual ? 'checked' : ''} onchange="registrarCambio(${cliente.id})">
+                    <input type="checkbox" id="check-${cliente.id}" 
+                           ${estadoActual ? 'checked' : ''} 
+                           ${yaEntregado ? 'disabled' : ''} 
+                           onchange="registrarCambio(${cliente.id})">
                     <span class="checkmark"></span>
                 </label>
             `;
@@ -163,22 +191,25 @@
     async function guardarCambios() {
         const boton = document.getElementById('btnGuardar');
         boton.disabled = true;
-        boton.innerText = "⏳ Guardando...";
+        boton.innerText = "⏳ Guardando en Google Sheets...";
 
         try {
             for (const id in cambiosPendientes) {
-                const valorString = cambiosPendientes[id] ? "SÍ" : "NO";
-                await fetch(WEB_APP_URL, {
-                    method: "POST",
-                    mode: "no-cors",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ id: parseInt(id), qr: valorString })
-                });
+                if (cambiosPendientes[id] === true) { // Solo enviamos los que se marcaron como SÍ
+                    await fetch(WEB_APP_URL, {
+                        method: "POST",
+                        mode: "no-cors",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ id: parseInt(id), qr: "SÍ" })
+                    });
+                }
             }
             
-            alert("¡Cambios guardados con éxito!");
+            alert("¡Cambios guardados con éxito y clientes bloqueados!");
             cambiosPendientes = {};
             boton.innerText = "💾 Sin cambios";
+            
+            // Recargamos la lista desde Google para aplicar los bloqueos visuales
             cargarClientes();
         } catch (error) {
             alert("Hubo un error al guardar.");
