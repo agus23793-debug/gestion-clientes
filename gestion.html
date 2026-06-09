@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control de Clientes</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            background-color: #f1f5f9;
+            color: #334155;
+            padding: 20px;
+        }
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            padding: 25px;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+        }
+        h1 { font-size: 22px; color: #1e293b; margin-bottom: 5px; }
+        p.subtitle { font-size: 14px; color: #64748b; margin-bottom: 20px; }
+        
+        /* Buscador */
+        .search-box {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 15px;
+            margin-bottom: 20px;
+            outline: none;
+        }
+        .search-box:focus { border-color: #134e4a; }
+
+        /* Lista de clientes */
+        .client-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px;
+            border-bottom: 1px solid #f1f5f9;
+            transition: background 0.2s;
+        }
+        .client-item:hover { background-color: #f8fafc; }
+        .client-info { display: flex; flex-direction: column; }
+        .client-name { font-weight: 600; color: #1e293b; }
+        .client-company { font-size: 13px; color: #64748b; }
+
+        /* Checkbox estético */
+        .checkbox-container {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            font-size: 14px;
+            user-select: none;
+        }
+        .checkbox-container input { display: none; }
+        .checkmark {
+            width: 24px;
+            height: 24px;
+            border: 2px solid #cbd5e1;
+            border-radius: 6px;
+            display: inline-block;
+            position: relative;
+            transition: all 0.2s;
+        }
+        .checkbox-container input:checked + .checkmark {
+            background-color: #134e4a;
+            border-color: #134e4a;
+        }
+        .checkbox-container input:checked + .checkmark:after {
+            content: "";
+            position: absolute;
+            left: 8px;
+            top: 4px;
+            width: 5px;
+            height: 10px;
+            border: solid white;
+            border-width: 0 2px 2px 0;
+            transform: rotate(45deg);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Control de Entrega de Sistema</h1>
+    <p class="subtitle">Listado interno de clientes del estudio</p>
+
+    <input type="text" id="search" class="search-box" placeholder="🔍 Buscar cliente o empresa...">
+
+    <div id="lista-clientes"></div>
+</div>
+
+<script>
+    let clientes = [];
+
+    // 1. Cargar los clientes desde el archivo JSON interno
+    async function cargarClientes() {
+        try {
+            const respuesta = await fetch('clientes.json');
+            clientes = await respuesta.json();
+            renderLista(clientes);
+        } catch (error) {
+            console.error("Error al cargar el listado de clientes:", error);
+        }
+    }
+
+    // 2. Dibujar la lista de clientes en pantalla
+    function renderLista(lista) {
+        const contenedor = document.getElementById('lista-clientes');
+        contenedor.innerHTML = '';
+
+        lista.forEach(cliente => {
+            // Verificar si este cliente ya estaba marcado previamente en este dispositivo
+            const yaTieneQR = localStorage.getItem(`qr_cliente_${cliente.id}`) === 'true';
+
+            const item = document.createElement('div');
+            item.className = 'client-item';
+            item.innerHTML = `
+                <div class="client-info">
+                    <span class="client-name">${cliente.client-name || cliente.nombre}</span>
+                    <span class="client-company">${cliente.empresa}</span>
+                </div>
+                <label class="checkbox-container">
+                    <input type="checkbox" id="check-${cliente.id}" ${yaTieneQR ? 'checked' : ''} onchange="toggleQR(${cliente.id})">
+                    <span class="checkmark"></span>
+                </label>
+            `;
+            contenedor.appendChild(item);
+        });
+    }
+
+    // 3. Guardar el estado del Checkbox (Marcar/Desmarcar)
+    function toggleQR(id) {
+        const checkbox = document.getElementById(`check-${id}`);
+        localStorage.setItem(`qr_cliente_${id}`, checkbox.checked);
+    }
+
+    // 4. Lógica del buscador en tiempo real
+    document.getElementById('search').addEventListener('input', (e) => {
+        const termino = e.target.value.toLowerCase();
+        const filtrados = clientes.filter(c => 
+            (c.nombre && c.nombre.toLowerCase().includes(termino)) || 
+            (c.empresa && c.empresa.toLowerCase().includes(termino))
+        );
+        renderLista(filtrados);
+    });
+
+    // Iniciar la carga al abrir la página
+    cargarClientes();
+</script>
+
+</body>
+</html>

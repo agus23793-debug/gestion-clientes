@@ -1,0 +1,6 @@
+[
+    {"id": 1, "nombre": "Juan Pérez", "empresa": "Ferretería Central"},
+    {"id": 2, "nombre": "María Laura Gómez", "empresa": "Tienda de Ropa Express"},
+    {"id": 3, "nombre": "Carlos Rodríguez", "empresa": "Aserradero Misiones"},
+    {"id": 4, "nombre": "Estudio Contable Test", "empresa": "Zajarchuk Demo"}
+]
